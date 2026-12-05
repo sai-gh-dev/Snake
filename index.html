@@ -8,7 +8,6 @@
   :root {
     --bg: #0f172a;
     --board: #1e293b;
-    --grid: #26334a;
     --snake: #4ade80;
     --snake-head: #22c55e;
     --food: #f87171;
@@ -77,7 +76,7 @@
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 12px;
+    gap: 14px;
     background: rgba(15, 23, 42, 0.85);
     border-radius: 10px;
     text-align: center;
@@ -88,7 +87,7 @@
 
   .overlay h2 { font-size: 1.6rem; }
 
-  .overlay p { color: var(--muted); max-width: 260px; line-height: 1.5; }
+  .overlay p { color: var(--muted); max-width: 280px; line-height: 1.5; }
 
   button {
     background: var(--accent);
@@ -104,6 +103,22 @@
 
   button:hover { filter: brightness(1.1); transform: translateY(-1px); }
   button:active { transform: translateY(0); }
+  button.hidden { display: none; }
+
+  .difficulty {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    width: 200px;
+  }
+
+  .difficulty button { width: 100%; }
+
+  .difficulty .easy   { background: #4ade80; }
+  .difficulty .medium { background: #facc15; }
+  .difficulty .hard   { background: #f87171; }
+
+  .secondary { background: #334155; color: var(--text); }
 
   .hint { color: var(--muted); font-size: 0.85rem; text-align: center; }
 
@@ -129,9 +144,15 @@
   <div class="board-wrap">
     <canvas id="canvas" width="480" height="480"></canvas>
     <div class="overlay" id="overlay">
-      <h2 id="overlay-title">Prêt ?</h2>
-      <p id="overlay-text">Utilise les flèches ou WASD (et glisse sur mobile) pour diriger le serpent.</p>
-      <button id="start-btn">Jouer</button>
+      <h2 id="overlay-title">Snake</h2>
+      <p id="overlay-text">Choisis ton niveau de difficulté :</p>
+      <div class="difficulty" id="difficulty">
+        <button class="easy" data-diff="easy">Facile</button>
+        <button class="medium" data-diff="medium">Moyen</button>
+        <button class="hard" data-diff="hard">Difficile</button>
+      </div>
+      <button id="start-btn" class="hidden">Jouer</button>
+      <button id="menu-btn" class="secondary hidden">Menu</button>
     </div>
   </div>
 
@@ -145,9 +166,12 @@
   const CELL = 24;
   const COLS = 20;
   const ROWS = 20;
-  const BASE_SPEED = 140;   // ms par case au départ
-  const MIN_SPEED = 60;     // vitesse maximale
-  const SPEEDUP = 4;        // accélération par pomme (ms)
+
+  const DIFFICULTIES = {
+    easy:   { label: 'Facile',   base: 180, min: 110, speedup: 3 },
+    medium: { label: 'Moyen',    base: 140, min: 60,  speedup: 4 },
+    hard:   { label: 'Difficile', base: 90,  min: 45,  speedup: 5 }
+  };
 
   const canvas = document.getElementById('canvas');
   const ctx = canvas.getContext('2d');
@@ -156,13 +180,22 @@
   const overlay = document.getElementById('overlay');
   const overlayTitle = document.getElementById('overlay-title');
   const overlayText = document.getElementById('overlay-text');
+  const difficultyBox = document.getElementById('difficulty');
   const startBtn = document.getElementById('start-btn');
+  const menuBtn = document.getElementById('menu-btn');
 
-  const storedBest = Number(localStorage.getItem('snake-best') || 0);
-  let best = Number.isFinite(storedBest) ? storedBest : 0;
-  bestEl.textContent = best;
+  let difficulty = 'medium';
+  let best = 0;
 
-  let snake, dir, nextDirs, food, score, speed, alive, paused, timer;
+  let snake, dir, nextDirs, food, score, speed, alive, paused, timer, state;
+
+  function bestKey(d) { return 'snake-best-' + d; }
+
+  function loadBest() {
+    const stored = Number(localStorage.getItem(bestKey(difficulty)) || 0);
+    best = Number.isFinite(stored) ? stored : 0;
+    bestEl.textContent = best;
+  }
 
   function resizeCanvas() {
     const maxW = Math.min(window.innerWidth - 32, 480);
@@ -176,7 +209,7 @@
     dir = { x: 1, y: 0 };
     nextDirs = [];
     score = 0;
-    speed = BASE_SPEED;
+    speed = DIFFICULTIES[difficulty].base;
     alive = true;
     paused = false;
     scoreEl.textContent = '0';
@@ -216,7 +249,7 @@
     if (food && head.x === food.x && head.y === food.y) {
       score++;
       scoreEl.textContent = score;
-      speed = Math.max(MIN_SPEED, speed - SPEEDUP);
+      speed = Math.max(DIFFICULTIES[difficulty].min, speed - DIFFICULTIES[difficulty].speedup);
       schedule();
       placeFood();
     } else {
@@ -234,16 +267,65 @@
   function gameOver() {
     alive = false;
     clearInterval(timer);
+    state = 'gameover';
     if (score > best) {
       best = score;
-      localStorage.setItem('snake-best', String(best));
+      localStorage.setItem(bestKey(difficulty), String(best));
       bestEl.textContent = best;
     }
     draw();
-    overlayTitle.textContent = 'Perdu !';
-    overlayText.textContent = 'Score : ' + score + (score >= best && score > 0 ? ' — nouveau record !' : '');
+    showOverlay(
+      'Perdu !',
+      'Niveau ' + DIFFICULTIES[difficulty].label + ' — Score : ' + score +
+      (score >= best && score > 0 ? ' — nouveau record !' : '')
+    );
     startBtn.textContent = 'Rejouer';
+    startBtn.classList.remove('hidden');
+    menuBtn.classList.remove('hidden');
+  }
+
+  function startGame() {
+    state = 'playing';
+    overlay.classList.add('hidden');
+    reset();
+    draw();
+    schedule();
+  }
+
+  function showMenu() {
+    clearInterval(timer);
+    state = 'menu';
+    loadBest();
+    showOverlay('Snake', 'Choisis ton niveau de difficulté :');
+    difficultyBox.classList.remove('hidden');
+    startBtn.classList.add('hidden');
+    menuBtn.classList.add('hidden');
+  }
+
+  function showPause() {
+    state = 'paused';
+    showOverlay('Pause', 'Appuie sur Espace pour reprendre.');
+    startBtn.textContent = 'Reprendre';
+    startBtn.classList.remove('hidden');
+    menuBtn.classList.remove('hidden');
+  }
+
+  function showOverlay(title, text) {
+    overlayTitle.textContent = title;
+    overlayText.textContent = text;
     overlay.classList.remove('hidden');
+  }
+
+  function togglePause() {
+    if (!alive) return;
+    if (paused) {
+      paused = false;
+      state = 'playing';
+      overlay.classList.add('hidden');
+    } else {
+      paused = true;
+      showPause();
+    }
   }
 
   function draw() {
@@ -283,21 +365,20 @@
     ctx.closePath();
   }
 
-  function start() {
-    overlay.classList.add('hidden');
-    reset();
-    draw();
-    schedule();
-  }
+  difficultyBox.addEventListener('click', (e) => {
+    const btn = e.target.closest('button[data-diff]');
+    if (!btn) return;
+    difficulty = btn.dataset.diff;
+    loadBest();
+    startGame();
+  });
 
-  function togglePause() {
-    if (!alive) return;
-    paused = !paused;
-    overlayTitle.textContent = 'Pause';
-    overlayText.textContent = 'Appuie sur Espace pour reprendre.';
-    startBtn.textContent = 'Reprendre';
-    overlay.classList.toggle('hidden', !paused);
-  }
+  startBtn.addEventListener('click', () => {
+    if (state === 'paused') togglePause();
+    else startGame();
+  });
+
+  menuBtn.addEventListener('click', showMenu);
 
   const keyMap = {
     ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0],
@@ -308,12 +389,13 @@
   window.addEventListener('keydown', (e) => {
     if (e.key === ' ') {
       e.preventDefault();
-      if (!alive) start();
-      else togglePause();
+      if (state === 'playing') togglePause();
+      else if (state === 'paused') togglePause();
+      else if (state === 'gameover') startGame();
       return;
     }
     const m = keyMap[e.key];
-    if (m) {
+    if (m && state === 'playing') {
       e.preventDefault();
       setDir(m[0], m[1]);
     }
@@ -326,7 +408,7 @@
 
   canvas.addEventListener('touchmove', (e) => {
     e.preventDefault();
-    if (!touchStart) return;
+    if (!touchStart || state !== 'playing') return;
     const dx = e.touches[0].clientX - touchStart.x;
     const dy = e.touches[0].clientY - touchStart.y;
     if (Math.abs(dx) < 20 && Math.abs(dy) < 20) return;
@@ -335,17 +417,12 @@
     touchStart = null;
   }, { passive: false });
 
-  startBtn.addEventListener('click', () => {
-    if (alive && paused) togglePause();
-    else start();
-  });
-
   window.addEventListener('resize', resizeCanvas);
 
   resizeCanvas();
   reset();
   draw();
-  overlayTitle.textContent = 'Prêt ?';
+  showMenu();
 })();
 </script>
 </body>
