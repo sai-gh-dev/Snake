@@ -339,7 +339,7 @@
 
     snake.forEach((s, i) => {
       if (i === 0) {
-        drawEmoji('🐊', s.x, s.y, Math.atan2(dir.y, dir.x) - Math.PI);
+        drawCrocHead(s.x, s.y, Math.atan2(dir.y, dir.x));
       } else {
         ctx.fillStyle = '#34a853';
         const pad = 2;
@@ -347,6 +347,53 @@
         ctx.fill();
       }
     });
+  }
+
+  function circle(x, y, r) {
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  function drawCrocHead(cx, cy, angle) {
+    const s = CELL / 24;
+    ctx.save();
+    ctx.translate(cx * CELL + CELL / 2, cy * CELL + CELL / 2);
+    ctx.rotate(angle);
+
+    ctx.fillStyle = '#2f9e44';
+    roundRect(-10 * s, -8 * s, 12 * s, 16 * s, 5 * s);
+    ctx.fill();
+
+    ctx.fillStyle = '#46b95e';
+    roundRect(-2 * s, -5 * s, 14 * s, 10 * s, 4 * s);
+    ctx.fill();
+
+    ctx.fillStyle = '#ffffff';
+    for (const side of [-1, 1]) {
+      for (let i = 0; i < 3; i++) {
+        const tx = 2 + i * 3.5;
+        ctx.beginPath();
+        ctx.moveTo((tx - 1.2) * s, side * 5 * s);
+        ctx.lineTo((tx + 1.2) * s, side * 5 * s);
+        ctx.lineTo(tx * s, side * 7.2 * s);
+        ctx.closePath();
+        ctx.fill();
+      }
+    }
+
+    ctx.fillStyle = '#ffffff';
+    circle(-5 * s, -5.5 * s, 2.8 * s);
+    circle(-5 * s, 5.5 * s, 2.8 * s);
+    ctx.fillStyle = '#111111';
+    circle(-4 * s, -5.5 * s, 1.3 * s);
+    circle(-4 * s, 5.5 * s, 1.3 * s);
+
+    ctx.fillStyle = '#1e7a34';
+    circle(10 * s, -2 * s, 1.1 * s);
+    circle(10 * s, 2 * s, 1.1 * s);
+
+    ctx.restore();
   }
 
   function drawEmoji(ch, cx, cy, angle) {
