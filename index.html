@@ -333,28 +333,31 @@
   function draw() {
     ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-    ctx.strokeStyle = 'rgba(255,255,255,0.03)';
-    ctx.lineWidth = 1;
-    for (let i = 1; i < COLS; i++) {
-      ctx.beginPath(); ctx.moveTo(i * CELL, 0); ctx.lineTo(i * CELL, canvas.height); ctx.stroke();
-    }
-    for (let i = 1; i < ROWS; i++) {
-      ctx.beginPath(); ctx.moveTo(0, i * CELL); ctx.lineTo(canvas.width, i * CELL); ctx.stroke();
-    }
-
     if (food) {
-      ctx.fillStyle = '#f87171';
-      ctx.beginPath();
-      ctx.arc(food.x * CELL + CELL / 2, food.y * CELL + CELL / 2, CELL / 2 - 4, 0, Math.PI * 2);
-      ctx.fill();
+      drawEmoji('🍎', food.x, food.y, 0);
     }
 
     snake.forEach((s, i) => {
-      ctx.fillStyle = i === 0 ? '#22c55e' : '#4ade80';
-      const pad = i === 0 ? 1 : 2;
-      roundRect(s.x * CELL + pad, s.y * CELL + pad, CELL - pad * 2, CELL - pad * 2, 5);
-      ctx.fill();
+      if (i === 0) {
+        drawEmoji('🐊', s.x, s.y, Math.atan2(dir.y, dir.x) - Math.PI);
+      } else {
+        ctx.fillStyle = '#34a853';
+        const pad = 2;
+        roundRect(s.x * CELL + pad, s.y * CELL + pad, CELL - pad * 2, CELL - pad * 2, 5);
+        ctx.fill();
+      }
     });
+  }
+
+  function drawEmoji(ch, cx, cy, angle) {
+    ctx.save();
+    ctx.translate(cx * CELL + CELL / 2, cy * CELL + CELL / 2);
+    if (angle) ctx.rotate(angle);
+    ctx.font = Math.floor(CELL * 0.9) + 'px "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(ch, 0, 2);
+    ctx.restore();
   }
 
   function roundRect(x, y, w, h, r) {
